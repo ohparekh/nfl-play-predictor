@@ -28,10 +28,34 @@ PREV = [f"prev_{i}" for i in range(N_CLASSES)] + ["prev_none"]
 FTN = ["qb_under_center", "qb_shotgun", "qb_pistol", "hash_left", "hash_middle", "hash_right",
        "n_offense_backfield", "n_defense_box", "is_motion", "ftn_missing"]
 
+# ---- Part 1 additions (each group is tried on top of `full`, see docs/part1_data.md) ----
+DEF_WINDOW = 300
+DEFENSE = [f"dtend_{i}" for i in range(N_CLASSES)]          # classes ALLOWED by defteam
+DRIVE = ["drive_play_num", "prev_yards", "plays_since_pass"]  # computed in data.drive_context
+TEND100 = [f"tend100_{i}" for i in range(N_CLASSES)] + ["tend_pass_same_down"]
+TEND1000 = [f"tend1000_{i}" for i in range(N_CLASSES)] + ["tend_pass_same_down"]
+SIT_WINDOW = 100  # offense's last N labeled plays IN THAT SITUATION
+SIT_TEND = ([f"tend3l_{i}" for i in range(N_CLASSES)]         # 3rd down, 7+ to go
+            + [f"tendrz_{i}" for i in range(N_CLASSES)])      # red zone (inside the 20)
+ENV = ["roof_outdoors", "roof_dome", "roof_closed", "roof_open", "surface_grass", "temp", "wind"]
+
+FULL = SITUATION + TENDENCY + PREV + FTN
+BASE_FULL = SITUATION + PREV + FTN  # `full` minus the offense tendency block (window sweep)
+
 FEATURE_SETS = {
     "situation": SITUATION,
     "situation+tendency": SITUATION + TENDENCY + PREV,
-    "full": SITUATION + TENDENCY + PREV + FTN,
+    "full": FULL,
+    # one-group-at-a-time ablations over `full` (all trained on 2022+)
+    "full+defense": FULL + DEFENSE,
+    "full+drive": FULL + DRIVE,
+    "full_tend100": BASE_FULL + TEND100,    # window sweep: 300 is `full` itself
+    "full_tend1000": BASE_FULL + TEND1000,
+    "full+sit_tend": FULL + SIT_TEND,
+    "full+env": FULL + ENV,
+    # everything that helped on val 2025 (GBM6, trained 2022-2024): offense window 100,
+    # defense tendencies, drive context. Dropped: situational tendencies, environment.
+    "final": BASE_FULL + TEND100 + DEFENSE + DRIVE,
 }
 
 
@@ -41,21 +65,90 @@ def _situation(df):
     return df
 
 
+def _onehot(df, mask=None):
+    """Class one-hot of labeled rows (NaN for unlabeled rows / rows outside `mask`)."""
+    onehot = pd.DataFrame(np.nan, index=df.index, columns=range(N_CLASSES))
+    lab = df["label"] >= 0
+    if mask is not None:
+        lab &= mask
+    for i in range(N_CLASSES):
+        onehot.loc[lab, i] = (df.loc[lab, "label"] == i).astype(float)
+    return onehot
+
+
+def _rolling_rates(df, by, window, prefix, min_periods=30):
+    """Class rates over the previous `window` rows of team `by`, current row EXCLUDED
+    (shift(1) before rolling). df must be in chronological order."""
+    g = _onehot(df).groupby(df[by])
+    roll = g.transform(lambda s: s.shift(1).rolling(window, min_periods=min_periods).mean())
+    for i in range(N_CLASSES):
+        df[f"{prefix}{i}"] = roll[i]
+    return df
+
+
+def _situational_rates(df, mask, prefix, window=SIT_WINDOW, min_periods=20):
+    """Offense's class rates over its previous `window` labeled plays that were in situation
+    `mask`, available on EVERY row. Leak-free: rates use only masked plays, then shift(1) +
+    forward-fill within team, so a row only ever sees masked plays strictly before it."""
+    oh = _onehot(df, mask)
+    sit = oh.notna().all(axis=1)
+    rates = (oh[sit].groupby(df.loc[sit, "posteam"])
+             .transform(lambda s: s.rolling(window, min_periods=min_periods).mean()))
+    rates = rates.reindex(df.index)               # NaN on non-situation rows
+    team = df["posteam"]
+    rates = rates.groupby(team).shift(1).groupby(team).ffill()
+    for i in range(N_CLASSES):
+        df[f"{prefix}{i}"] = rates[i]
+    return df
+
+
 def _tendencies(df):
     """Rolling class rates of this offense over its previous TENDENCY_WINDOW labeled plays
     (crosses season boundaries on purpose -> early-season plays still have history)."""
-    onehot = pd.DataFrame(np.nan, index=df.index, columns=range(N_CLASSES))
     lab = df["label"] >= 0
-    for i in range(N_CLASSES):
-        onehot.loc[lab, i] = (df.loc[lab, "label"] == i).astype(float)
-    g = onehot.groupby(df["posteam"])
-    roll = g.transform(lambda s: s.shift(1).rolling(TENDENCY_WINDOW, min_periods=30).mean())
-    for i in range(N_CLASSES):
-        df[f"tend_{i}"] = roll[i]
+    df = _rolling_rates(df, "posteam", TENDENCY_WINDOW, "tend_")
     # pass rate of this offense on the same down, last 100 plays on that down
     is_pass = (df["label"] >= 3).astype(float).where(lab)
     df["tend_pass_same_down"] = is_pass.groupby([df["posteam"], df["down"]]).transform(
         lambda s: s.shift(1).rolling(100, min_periods=10).mean())
+    return df
+
+
+def _extra_tendencies(df):
+    """Part 1 additions: defense tendencies, window sweep, situational offense tendencies."""
+    df = _rolling_rates(df, "defteam", DEF_WINDOW, "dtend_")
+    df = _rolling_rates(df, "posteam", 100, "tend100_")
+    df = _rolling_rates(df, "posteam", 1000, "tend1000_")
+    third_long = (df["down"] == 3) & (df["ydstogo"] >= 7)
+    df = _situational_rates(df, third_long, "tend3l_")
+    df = _situational_rates(df, df["yardline_100"] <= 20, "tendrz_")
+    return df
+
+
+def _mode(s):
+    return s.mode().iat[0] if s.notna().any() else pd.NA
+
+
+def _environment(df):
+    """roof / surface / temp / wind, cleaned. Raw 2026 pbp has a blank `surface` on most games
+    and NaN temp/wind on most games, but the free-text kickoff `weather` field is usually there."""
+    for r in ["outdoors", "dome", "closed", "open"]:
+        df[f"roof_{r}"] = (df["roof"] == r).astype(float).where(df["roof"].notna())
+    # surface: normalize, then fill blanks from the same stadium (else the home team's usual
+    # surface). A stadium's playing surface is fixed and known before kickoff.
+    surf = df["surface"].astype("string").str.strip().str.lower().replace("", pd.NA)
+    surf = surf.fillna(df["stadium"].map(surf.groupby(df["stadium"]).agg(_mode)))
+    surf = surf.fillna(df["home_team"].map(surf.groupby(df["home_team"]).agg(_mode)))
+    df["surface_grass"] = (surf == "grass").astype(float).where(surf.notna())
+    # temp / wind: nflverse columns, else parse the kickoff weather string
+    w = df["weather"].astype("string")
+    temp = pd.to_numeric(w.str.extract(r"Temp:\s*(-?\d+)", expand=False), errors="coerce")
+    wind = pd.to_numeric(w.str.extract(r"(?i)Wind:\D*?(\d+)\s*mph", expand=False), errors="coerce")
+    df["temp"] = df["temp"].astype(float).fillna(temp.astype(float))
+    df["wind"] = df["wind"].astype(float).fillna(wind.astype(float))
+    indoor = df["roof"].isin(["dome", "closed"])
+    df.loc[indoor, "wind"] = 0.0      # no wind indoors
+    df.loc[indoor, "temp"] = 68.0     # climate-controlled ("Controlled Climate Temp: 68° F")
     return df
 
 
@@ -88,6 +181,8 @@ def build_features(df):
     df = _tendencies(df)
     df = _previous_play(df)
     df = _ftn(df)
+    df = _extra_tendencies(df)
+    df = _environment(df)
     return df
 
 

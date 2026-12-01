@@ -24,7 +24,12 @@ PBP_COLS = [
     "play_type", "play_type_nfl", "qb_scramble", "sack", "qb_spike", "qb_kneel",
     "two_point_attempt", "run_location", "pass_location", "desc", "fixed_drive",
     "order_sequence", "wp",
+    # added by Part 1: drive context + environment
+    "yards_gained", "qb_dropback", "roof", "surface", "temp", "wind", "weather", "stadium",
 ]
+# Snaps that count toward drive context (sacks/scrambles/kneels/spikes are real snaps, so they
+# advance the counters even though they are not training rows). Penalty "no_play"s don't.
+SNAP_TYPES = ["run", "pass", "qb_kneel", "qb_spike"]
 FTN_COLS = ["nflverse_game_id", "nflverse_play_id", "qb_location", "starting_hash",
             "n_offense_backfield", "n_defense_box", "is_motion", "is_no_huddle"]
 
@@ -72,6 +77,28 @@ def nflverse_label(df):
     return (is_pass * 3 + d).fillna(-1).astype(int)
 
 
+def drive_context(df):
+    """Pre-snap drive context for every snap, computed on the FULL snap stream (before the
+    training filters drop sacks/scrambles/etc.). Only earlier snaps are used:
+      drive_play_num   1 for the first snap of the drive, 2 for the second, ...
+      prev_yards       yards_gained on the offense's previous snap in this drive (NaN on snap 1)
+      plays_since_pass snaps since the offense's last dropback (pass/sack/scramble) in this
+                       game; 1 = the previous snap was a dropback, NaN = no dropback yet
+    """
+    snap = df["play_type"].isin(SNAP_TYPES) & (df["two_point_attempt"] != 1)
+    d = df.loc[snap, ["game_id", "posteam", "fixed_drive", "order_sequence", "yards_gained",
+                      "qb_dropback"]].sort_values(["game_id", "order_sequence"])
+    drive = d.groupby(["game_id", "fixed_drive"], sort=False)
+    d["drive_play_num"] = drive.cumcount() + 1
+    d["prev_yards"] = drive["yards_gained"].shift(1)
+    game = [d["game_id"], d["posteam"]]
+    idx = d.groupby(game, sort=False).cumcount().astype(float)
+    last_db = idx.where(d["qb_dropback"] == 1).groupby(game, sort=False).shift(1)
+    d["plays_since_pass"] = idx - last_db.groupby(game, sort=False).ffill()
+    cols = ["drive_play_num", "prev_yards", "plays_since_pass"]
+    return df.join(d[cols])
+
+
 def load_plays(seasons, refresh=False):
     """One row per designed run/pass scrimmage play, with FTN columns joined (NaN if absent)
     and `label` (nflverse-derived, -1 if no direction).
@@ -80,7 +107,7 @@ def load_plays(seasons, refresh=False):
     play call), sacks (no direction), playoffs."""
     out = []
     for s in seasons:
-        df = raw_pbp(s, refresh and s == TEST_SEASON)
+        df = drive_context(raw_pbp(s, refresh and s == TEST_SEASON))
         df = df[(df.season_type == "REG") & df.play_type.isin(["run", "pass"])]
         df = df[(df.two_point_attempt != 1) & (df.qb_spike != 1) & (df.qb_kneel != 1)
                 & (df.qb_scramble != 1) & (df.sack != 1) & df.down.notna()]
