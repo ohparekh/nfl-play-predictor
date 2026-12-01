@@ -7,7 +7,7 @@ Writes results/{split}_metrics.csv, results/test_per_class.csv, results/test_str
 results/test_significance.csv, results/figures/*.png
 
 Owner: Part 4 (Evaluation & Analysis). Only depends on results/predictions/* files, so it can be
-developed against the starter predictions before Part 3's final models exist.
+developed against the starter predictions before Part 3's final models exist./
 """
 import argparse
 
