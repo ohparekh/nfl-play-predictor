@@ -7,7 +7,7 @@ against the current files on `main`, and pull whenever someone merges.
 
 | Part | Owner | Files you own | Report sections | Video segment |
 |---|---|---|---|---|
-| 1. Data & Features | ______ | `src/data.py`, `src/features.py`, `notebooks/1_data_features.ipynb` | Data: sources/collection, curation (training side), feature availability | Data + features (~1 min) |
+| 1. Data & Features | Ohm Parekh | `src/data.py`, `src/features.py`, `notebooks/1_data_features.ipynb` | Data: sources/collection, curation (training side), feature availability | Data + features (~1 min) |
 | 2. Test Set | ______ | `src/parse_2026.py`, `data/test/*`, `notebooks/2_test_set.ipynb` | Data: test-set collection, labeling rules, label quality | Motivation + use case + test set (~1.5 min) |
 | 3. Models | ______ | `src/models.py`, `src/train.py`, `notebooks/3_models.ipynb` | ML Approach: baselines, proposed model, training + hyperparameters | Approach (~1.5 min) |
 | 4. Evaluation & Demo | ______ | `src/evaluate.py`, `notebooks/4_results_demo.ipynb`, `results/` | Experiments & Analysis; assembles the report | Results + demo (~1.5 min) |
