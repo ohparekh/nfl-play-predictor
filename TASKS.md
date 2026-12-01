@@ -6,10 +6,10 @@ reads only the files the step before it writes, **nobody has to wait on anybody*
 against the current files on `main`, and pull whenever someone merges.
 
 | Part | Owner | Files you own | Report sections | Video segment |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | 1. Data & Features | Ohm Parekh | `src/data.py`, `src/features.py`, `notebooks/1_data_features.ipynb` | Data: sources/collection, curation (training side), feature availability | Data + features (~1 min) |
 | 2. Test Set | ______ | `src/parse_2026.py`, `data/test/*`, `notebooks/2_test_set.ipynb` | Data: test-set collection, labeling rules, label quality | Motivation + use case + test set (~1.5 min) |
-| 3. Models | ______ | `src/models.py`, `src/train.py`, `notebooks/3_models.ipynb` | ML Approach: baselines, proposed model, training + hyperparameters | Approach (~1.5 min) |
+| 3. Models | Aaryan Singh | `src/models.py`, `src/train.py`, `notebooks/3_models.ipynb` | ML Approach: baselines, proposed model, training + hyperparameters | Approach (~1.5 min) |
 | 4. Evaluation & Demo | ______ | `src/evaluate.py`, `notebooks/4_results_demo.ipynb`, `results/` | Experiments & Analysis; assembles the report | Results + demo (~1.5 min) |
 
 **Shared:** problem description section (Part 2 drafts, everyone edits), group contributions,
@@ -17,8 +17,9 @@ acknowledgements, code link. **No AI for the slides or the video**, per the spec
 makes and records their own slides.
 
 ## Timeline
+
 | Date | Milestone |
-|---|---|
+| --- | --- |
 | Mon Nov 30 | Repo up, everyone runs `python -m src.run_all` successfully |
 | **Sat Dec 5** | Part 1 features frozen · Part 2 manual review done · Parts 3/4 have a first version of their experiments |
 | **Tue Dec 8** | Part 2 refreshes 2026 data (new weeks) and finalizes test set · Part 3 picks the final model **on val** |
@@ -29,6 +30,7 @@ makes and records their own slides.
 ---
 
 ## Part 1: Data & Features
+
 **Goal:** the best pre-snap feature set that is actually available at test time, with no leakage.
 
 Reads: nflverse raw data. Writes: `data/processed/*.parquet` (contract in README).
@@ -52,6 +54,7 @@ Reads: nflverse raw data. Writes: `data/processed/*.parquet` (contract in README
 - [ ] Write: data sources, collection, curation, feature table, leakage prevention.
 
 ## Part 2: Test Set (our collected data)
+
 **Goal:** a clean, documented, hand-verified 2026 test set. This is the part that satisfies
 the "final evaluation must use data we collect" requirement and earns the Data "quality/effort" points.
 
@@ -75,6 +78,7 @@ Reads: 2026 play-by-play text. Writes: `data/test/test_2026.csv` (contract in RE
 - [ ] Draft the problem description and use case (goal, user, why ML) from the proposal.
 
 ## Part 3: Models
+
 **Goal:** a well-justified baseline vs. proposed comparison, tuned on val only.
 
 Reads: `data/processed/*.parquet`. Writes: `results/predictions/*` (contract in README).
@@ -93,6 +97,7 @@ Reads: `data/processed/*.parquet`. Writes: `results/predictions/*` (contract in 
 - [ ] Write: baseline and proposed designs and why, training procedure, hyperparameters.
 
 ## Part 4: Evaluation, Demo & Report assembly
+
 **Goal:** convincing, statistically sound results and the "application" demo.
 
 Reads: `results/predictions/*` only. Writes: `results/*.csv`, `results/figures/*`.
