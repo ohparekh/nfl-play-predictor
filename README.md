@@ -64,3 +64,5 @@ structured play-by-play and charting data, **not from video**.
 - **Choose the model on val (2025), never on test.** Look at test only for the final report.
 - Don't commit `data/raw`, `data/processed`, or `results/predictions` (they're gitignored).
   **Do** commit `data/test/*.csv` and the result CSVs and figures.
+- Only Part 4 commits `results/`. Everyone else runs `git restore results/` before committing,
+  since every run rewrites those files.
