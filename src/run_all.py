@@ -25,4 +25,4 @@ if (TEST_DIR / "manual_review.csv").exists():
         print("skipping finalize:", e)
 features.build_dataset()
 train.main(quick=a.quick)
-evaluate.main("two_stage__full")
+evaluate.main()
