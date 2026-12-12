@@ -1,5 +1,5 @@
 
-"""Permutation feature importance for gbm6__full on 2025 validation data."""
+"""Permutation feature importance for the final model on 2025 validation data."""
 
 import numpy as np
 import pandas as pd
@@ -11,7 +11,7 @@ from .models import MODELS
 from .train import EXPERIMENTS
 from matplotlib.ticker import PercentFormatter
 
-MODEL_NAME = "gbm6__full"
+MODEL_NAME = "two_stage__full_2016"
 
 def main():
     # load training and validation data only
@@ -123,7 +123,7 @@ def main():
     fig.tight_layout()
 
     fig.savefig(
-        FIGS / "permutation_importance_gbm6__full.png",
+        FIGS / f"permutation_importance_{MODEL_NAME}.png",
         dpi=200,
         bbox_inches="tight"
     )
@@ -132,8 +132,7 @@ def main():
 
     print("\nSaved:")
     print(RESULTS / "permutation_importance.csv")
-    print(FIGS / "permutation_importance_gbm6__full.png")
-
+    print(FIGS / f"permutation_importance_{MODEL_NAME}.png")
 
 if __name__ == "__main__":
     main()

@@ -1,6 +1,6 @@
 """Evaluate NFL play and direction predictions.
 
-Final model: gbm6__full, selected using 2025 validation data.
+Final model: two_stage__full_2016, selected using 2025 validation data.
 
 Usage:
     python -m src.evaluate
@@ -44,7 +44,7 @@ from .config import (
 )
 
 
-FINAL_MODEL = "gbm6__full"
+FINAL_MODEL = "two_stage__full_2016"
 STRATA = ["third_down", "red_zone", "two_minute"]
 
 

@@ -1,4 +1,4 @@
-"""Learning curve for gbm6__full using 2025 validation data only."""
+"""Learning curve for the final model using 2025 validation data only."""
 
 import numpy as np
 import pandas as pd
@@ -19,7 +19,7 @@ from .models import MODELS
 from .train import EXPERIMENTS
 
 
-MODEL_NAME = "gbm6__full"
+MODEL_NAME = "two_stage__full_2016"
 
 TRAIN_FRACTIONS = [
     0.05,
@@ -214,7 +214,8 @@ def main():
     )
 
     fig.tight_layout()
-    figure_path = FIGS / "learning_curve_gbm6__full.png"
+    figure_path = FIGS / f"learning_curve_{MODEL_NAME}.png"
+
     fig.savefig(
         figure_path,
         dpi=200,
