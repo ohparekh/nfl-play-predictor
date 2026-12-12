@@ -74,7 +74,12 @@ All features are computed in `src/features.py`, except drive context, which is c
 | Environment (7) | `roof_outdoors/dome/closed/open, surface_grass, temp, wind` | stadium and kickoff weather (cleaned as above) |
 
 `final` = situation + previous play + FTN + offense tendency (100) + defense tendency + drive
-context, for **47 features**. It trains on 2022+ because FTN starts in 2022.
+context, for **47 features**.
+
+**The submitted model does not use `final`.** It is `two_stage__full_2016`: the two-stage GBM on the
+38-feature `full` set, trained on all of 2016–2024. FTN is missing before 2022, and the GBMs treat
+NaN as its own value. See *What the final model uses* below. `final` is reported as the Part 1
+feature ablation.
 
 ## Leakage prevention
 
@@ -135,18 +140,41 @@ Paired game-level bootstrap (1,000 resamples of val games, 95% CI of the change 
 - **Environment** ties on top-2 (+1 play out of 30,343) and is worse on log loss for both models,
   so we count it as no improvement and drop it.
 
+### What the final model uses
+
+The ablation above holds training fixed at 2022–2024 with default hyperparameters. After Part 3
+tuned the models and found that training on **all of 2016–2024** helps, we compared `full` and
+`final` again under the final setup. Both use the same tuned settings as `two_stage__full_2016`
+(`learning_rate=0.1, max_leaf_nodes=45`; GBM6 `0.06 / 10`), train on 2016–2024, and are scored on
+val 2025:
+
+| Model | Feature set | Top-1 | Top-2 | Log loss |
+|---|---|---:|---:|---:|
+| **Two-stage (submitted)** | `full` | **0.3100** | **0.5907** | 1.5466 |
+| Two-stage | `final` | 0.3056 | 0.5899 | **1.5444** |
+| GBM6 | `full` | 0.3088 | 0.5903 | 1.5495 |
+| GBM6 | `final` | 0.3089 | 0.5898 | 1.5484 |
+
+The team selects on val top-1, and on that metric `final` does not beat `full` once the models
+train from 2016. It still gives the best log loss. Every difference in this table is within val
+noise (about ±0.4 pp top-1). The larger lesson: **six more training seasons helped more than the
+new feature groups**. Two-stage on `full` improves from 0.3058 to 0.3100 top-1 going from 2022+ to
+2016+ training.
+
 ### Feature availability (share of plays with ≥1 feature of the group missing)
 
-| Group | # | 2016–21 | 2022–25 | 2026 test | In `final` |
+2026 test = the frozen 21,822-play test set (weeks 1–13).
+
+| Group | # | 2016–21 | 2022–25 | 2026 test | In `final` set |
 |---|---:|---:|---:|---:|---|
 | Situation | 14 | 0.0% | 0.0% | 0.0% | yes |
 | Offense tendency (300) | 7 | 0.8% | 0.0% | 0.0% | no (replaced by 100) |
 | Offense tendency (100) | 7 | 0.8% | 0.0% | 0.0% | yes |
 | Offense tendency (1000) | 7 | 0.8% | 0.0% | 0.0% | no |
 | Previous play | 7 | 0.0% | 0.0% | 0.0% | yes |
-| FTN charting | 10 | **100%** (not charted before 2022) | 1.2% | 5.5% | yes |
+| FTN charting | 10 | **100%** (not charted before 2022) | 1.2% | 0.1% | yes |
 | Defense tendency | 6 | 0.5% | 0.0% | 0.0% | yes |
-| Drive context | 3 | 19.0% | 18.7% | 19.1% | yes |
+| Drive context | 3 | 19.0% | 18.7% | 19.2% | yes |
 | Situational tendency | 12 | 3.8% | 0.0% | 0.0% | no |
 | Environment (after cleaning) | 7 | 0.3% | 0.3% | 0.0% | no |
 
@@ -157,6 +185,6 @@ Notes:
   - `plays_since_pass` is undefined before the offense's first dropback of a game (3.1%).
 
   Both rates are the same across eras, and the models treat NaN as its own value.
-- FTN is the only group that is less available at test time (5.5% vs 1.2%). All of the gap is the
-  newest week: week 12 is 66% uncharted, while weeks 1–11 are ≤0.2%. FTN charting lags a few days,
-  so it should fill in when Part 2 refreshes the data on Dec 8. `ftn_missing` lets the model know.
+- FTN is fully available at test time (0.1% of 2026 plays uncharted, vs 1.2% in 2022–25). Before
+  the Dec 8 refresh, the newest week was 66% uncharted because FTN charting lags a few days. The
+  refreshed data fills it in. `ftn_missing` flags any uncharted play for the model.
