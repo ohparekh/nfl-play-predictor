@@ -23,13 +23,17 @@ EXPERIMENTS = {
     "majority":                     ("majority", {}, "situation", 2016),
     "team_tendency":                ("team_tendency", {}, "situation", 2016),
     "logreg__situation":            ("logreg", {'C': 0.1}, "situation", 2016),
-    "logreg__situation+tendency":   ("logreg", {'C': 0.5}, "situation+tendency", 2016),
-    "gbm6__situation+tendency":     ("gbm6", {"learning_rate": 0.055, "max_leaf_nodes": 47}, "situation+tendency", 2016),
-    "two_stage__situation+tendency": ("two_stage", {"learning_rate": 0.03, "max_leaf_nodes": 55}, "situation+tendency", 2016),
+    "logreg__situation+tendency":   ("logreg", {'C': 1}, "situation+tendency", 2016),
+    "gbm6__situation+tendency":     ("gbm6", {"learning_rate": 0.06, "max_leaf_nodes": 37}, "situation+tendency", 2016),
+    "two_stage__situation+tendency": ("two_stage", {"learning_rate": 0.01, "max_leaf_nodes": 90}, "situation+tendency", 2016),
     # FTN pre-snap charting only exists from 2022 -> train on 2022-2024
-    "logreg__full":                 ("logreg", {'C': 0.0001}, "full", FTN_FIRST_SEASON),
-    "gbm6__full":                   ("gbm6", {"learning_rate": 0.055, "max_leaf_nodes": 15}, "full", FTN_FIRST_SEASON),
-    "two_stage__full":              ("two_stage", {"learning_rate": 0.08, "max_leaf_nodes": 55}, "full", FTN_FIRST_SEASON),
+    "logreg__full":                 ("logreg", {'C': 0.001}, "full", FTN_FIRST_SEASON),
+    "gbm6__full":                   ("gbm6", {"learning_rate": 0.06, "max_leaf_nodes": 10}, "full", FTN_FIRST_SEASON),
+    "two_stage__full":              ("two_stage", {"learning_rate": 0.1, "max_leaf_nodes": 45}, "full", FTN_FIRST_SEASON),
+    # full but 2016-2024
+    "logreg__full_2016":                 ("logreg", {'C': 0.001}, "full", 2016),
+    "gbm6__full_2016":                   ("gbm6", {"learning_rate": 0.06, "max_leaf_nodes": 10}, "full", 2016),
+    "two_stage__full_2016":              ("two_stage", {"learning_rate": 0.1, "max_leaf_nodes": 45}, "full", 2016),
 }
 
 
