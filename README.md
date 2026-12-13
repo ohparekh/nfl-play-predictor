@@ -11,7 +11,7 @@ Team: Ohm Parekh (opare) · Deep Patel (dpate401) · Aaryan Singh (aaryans4) · 
 ## Setup (once)
 
 ```bash
-git clone <this repo> && cd nfl-play-predictor
+git clone <https://github.com/ohparekh/nfl-play-predictor> && cd nfl-play-predictor
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m src.run_all          # downloads ~230 MB of data, builds everything, ~3 min
